@@ -54,3 +54,27 @@ class TestPasswordHasher:
 
         assert hashed.startswith("$6$")
         assert len(hashed) > 50
+
+    def test_hash_sha512_verifies_and_keeps_kickstart_format(self):
+        """Hashes verify and keep the implicit-rounds $6$salt$digest crypt(3) form."""
+        from passlib.hash import sha512_crypt
+
+        hashed = PasswordHasher.hash_sha512("kickstart-root")
+
+        assert sha512_crypt.verify("kickstart-root", hashed)
+        assert not sha512_crypt.verify("wrong-password", hashed)
+        _, scheme, salt, digest = hashed.split("$")
+        assert scheme == "6"
+        assert len(salt) == 16
+        assert len(digest) == 86
+
+    def test_sha512_crypt_matches_glibc_reference_vector(self):
+        """The passlib backend still produces the glibc crypt(3) SHA-512 reference hash."""
+        from passlib.hash import sha512_crypt
+
+        hashed = sha512_crypt.using(salt="saltstring", rounds=5000).hash("Hello world!")
+
+        assert hashed == (
+            "$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4"
+            "OTLiBFdcbYEdFCoEOfaS35inz1"
+        )
